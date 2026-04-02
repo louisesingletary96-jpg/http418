@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP 418 — I'm a Teapot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #e8e8e8;
+    --muted: #666;
+    --amber: #febc2e;
+    --green: #28c840;
+    --red: #ff5f57;
+    --teal: #5dcaa5;
+    --blue: #85b7eb;
+    --pink: #ed93b1;
+    --mono: 'Space Mono', monospace;
+    --serif: 'Instrument Serif', serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.1s forwards;
+  }
+
+  .status-code {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(3rem, 10vw, 5.5rem);
+    color: var(--amber);
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+
+  .status-text {
+    font-size: clamp(0.9rem, 2vw, 1.1rem);
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    padding-bottom: 0.5rem;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 3rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.2s forwards;
+  }
+
+  .subtitle span { color: var(--teal); }
+
+  /* GRID LAYOUT */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  @media (max-width: 580px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  /* TEAPOT CARD */
+  .teapot-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: 16px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.3s forwards;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .teapot-card::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; left: 50%;
+    transform: translateX(-50%);
+    width: 120px; height: 80px;
+    background: radial-gradient(ellipse, rgba(254,188,46,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .steam-wrap {
+    height: 36px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .steam {
+    width: 5px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.2);
+    opacity: 0;
+    transform-origin: bottom;
+  }
+
+  @keyframes steamRise {
+    0%   { opacity: 0; height: 4px; transform: translateY(0) scaleX(1); }
+    40%  { opacity: 0.5; }
+    80%  { opacity: 0.2; height: 22px; transform: translateY(-8px) scaleX(1.4); }
+    100% { opacity: 0; height: 26px; transform: translateY(-12px) scaleX(0.7); }
+  }
+
+  .steam.s1 { animation: steamRise 2.2s ease-in-out 0.0s infinite; }
+  .steam.s2 { animation: steamRise 2.2s ease-in-out 0.5s infinite; }
+  .steam.s3 { animation: steamRise 2.2s ease-in-out 1.0s infinite; }
+
+  .rejected-count {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .rejected-count span { color: var(--red); }
+
+  /* TERMINAL */
+  .terminal {
+    background: #0a0a0a;
+    border: 0.5px solid var(--border2);
+    border-radius: 16px;
+    overflow: hidden;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.4s forwards;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .terminal-bar {
+    background: #111;
+    border-bottom: 0.5px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dr { background: #ff5f57; }
+  .dy { background: #febc2e; }
+  .dg { background: #28c840; }
+
+  .terminal-label {
+    margin-left: auto;
+    font-size: 10px;
+    color: #444;
+    letter-spacing: 0.05em;
+  }
+
+  .terminal-body {
+    padding: 1rem 1.25rem;
+    flex: 1;
+    overflow-y: auto;
+    max-height: 260px;
+    min-height: 180px;
+  }
+
+  .log-line {
+    margin-bottom: 3px;
+    font-size: 12px;
+    animation: fadeIn 0.15s ease;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .c-green  { color: #28c840; }
+  .c-gray   { color: #666; }
+  .c-yellow { color: #febc2e; }
+  .c-red    { color: #ff5f57; }
+  .c-teal   { color: #5dcaa5; }
+  .c-blue   { color: #85b7eb; }
+  .c-pink   { color: #ed93b1; }
+
+  .cursor-line { display: flex; align-items: center; gap: 4px; color: #444; font-size: 12px; }
+  .cursor {
+    display: inline-block;
+    width: 7px; height: 13px;
+    background: var(--green);
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+  }
+
+  /* BUTTONS */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.5s forwards;
+  }
+
+  .btn {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    text-align: left;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover { background: var(--surface2); border-color: rgba(255,255,255,0.25); }
+  .btn:active { transform: scale(0.98); }
+  .btn .method { color: var(--teal); margin-right: 4px; }
+  .btn .path { color: var(--muted); }
+
+  /* INFO CARDS */
+  .info-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.6s forwards;
+  }
+
+  @media (max-width: 580px) {
+    .info-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .info-label { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; margin-bottom: 5px; }
+  .info-value { font-size: 13px; color: var(--text); }
+
+  /* RFC BOX */
+  .rfc-box {
+    border-left: 2px solid var(--amber);
+    padding: 12px 16px;
+    background: rgba(254, 188, 46, 0.04);
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.7s forwards;
+  }
+
+  .rfc-title { font-size: 11px; color: var(--amber); margin-bottom: 6px; letter-spacing: 0.05em; }
+  .rfc-quote { font-family: var(--serif); font-style: italic; font-size: 15px; color: rgba(232,232,232,0.7); line-height: 1.5; }
+
+  /* HISTORY SECTION */
+  .history-title {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.8s forwards;
+  }
+
+  .history-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.9s forwards;
+  }
+
+  .history-item {
+    display: grid;
+    grid-template-columns: 100px 1fr auto;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 0.5px solid var(--border);
+    align-items: center;
+    font-size: 12px;
+    transition: background 0.1s;
+  }
+
+  .history-item:last-child { border-bottom: none; }
+  .history-item:hover { background: var(--surface2); }
+
+  .h-method { color: var(--teal); }
+  .h-path { color: var(--muted); }
+  .h-status-418 { color: var(--amber); }
+  .h-status-200 { color: var(--green); }
+  .h-status-406 { color: var(--red); }
+
+  /* FOOTER */
+  .footer {
+    margin-top: 3rem;
+    text-align: center;
+    font-size: 11px;
+    color: #333;
+    letter-spacing: 0.06em;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 1.0s forwards;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; } 50% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="status-code">418</div>
+    <div class="status-text">I'm a Teapot</div>
+  </div>
+  <div class="subtitle">RFC 2324 · Hyper Text Coffee Pot Control Protocol · <span>1. April 1998</span></div>
+
+  <div class="grid">
+    <!-- TEAPOT -->
+    <div class="teapot-card">
+      <div class="steam-wrap">
+        <div class="steam s1"></div>
+        <div class="steam s2"></div>
+        <div class="steam s3"></div>
+      </div>
+      <svg viewBox="0 0 180 140" width="180" height="140">
+        <ellipse cx="90" cy="108" rx="58" ry="14" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+        <path d="M45 108 Q38 60 56 46 Q90 32 124 46 Q142 60 135 108 Z"
+              fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+        <ellipse cx="90" cy="46" rx="34" ry="12"
+                 fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+        <path d="M37 82 Q12 78 14 96 Q16 110 38 102" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M135 86 Q158 80 160 68 Q162 55 143 62" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-linecap="round"/>
+        <ellipse cx="90" cy="44" rx="16" ry="6"
+                 fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+        <text x="90" y="86" text-anchor="middle" font-size="26">☕</text>
+      </svg>
+      <div class="rejected-count">Anfragen abgelehnt: <span id="rejected">0</span></div>
+    </div>
+
+    <!-- TERMINAL -->
+    <div class="terminal">
+      <div class="terminal-bar">
+        <div class="dot dr"></div>
+        <div class="dot dy"></div>
+        <div class="dot dg"></div>
+        <span class="terminal-label">http-demo ~ bash</span>
+      </div>
+      <div class="terminal-body" id="log"></div>
+    </div>
+  </div>
+
+  <!-- BUTTONS -->
+  <div class="controls">
+    <button class="btn" onclick="sendRequest('GET')"><span class="method">GET</span><span class="path">/coffee</span></button>
+    <button class="btn" onclick="sendRequest('BREW')"><span class="method">BREW</span><span class="path">/coffee</span></button>
+    <button class="btn" onclick="sendRequest('POST')"><span class="method">POST</span><span class="path">/tea</span></button>
+    <button class="btn" onclick="sendRequest('DELETE')"><span class="method">DELETE</span><span class="path">/milk</span></button>
+  </div>
+
+  <!-- INFO CARDS -->
+  <div class="info-row">
+    <div class="info-card">
+      <div class="info-label">RFC</div>
+      <div class="info-value">RFC 2324</div>
+    </div>
+    <div class="info-card">
+      <div class="info-label">JAHR</div>
+      <div class="info-value">1998</div>
+    </div>
+    <div class="info-card">
+      <div class="info-label">AUTOR</div>
+      <div class="info-value">L. Masinter</div>
+    </div>
+    <div class="info-card">
+      <div class="info-label">STATUS</div>
+      <div class="info-value" style="color: var(--amber);">Aprilscherz</div>
+    </div>
+  </div>
+
+  <!-- RFC QUOTE -->
+  <div class="rfc-box">
+    <div class="rfc-title">§2.3.2 — Error Code 418</div>
+    <div class="rfc-quote">"Any attempt to brew coffee with a teapot should result in the error code '418 I'm a Teapot'. The resulting entity body MAY be short and stout."</div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-title">REQUEST HISTORY</div>
+  <div class="history-box" id="history">
+    <div class="history-item" style="color: var(--muted); font-size: 11px; grid-template-columns: 1fr;">
+      Noch keine Anfragen — klick einen Button oben.
+    </div>
+  </div>
+
+  <div class="footer">HTTP 418 · RFC 2324 · HTCPCP/1.0 · Ein echter Aprilscherz, der überlebt hat.</div>
+</div>
+
+<script>
+let rejected = 0;
+let reqId = 1;
+const historyItems = [];
+
+const responses = {
+  GET: {
+    lines: [
+      { c: 'c-teal',   t: '> curl -X GET http://teapot.local/coffee' },
+      { c: 'c-gray',   t: '  Connecting to teapot.local...' },
+      { c: 'c-yellow', t: '  HTTP/1.1 418 I\'m a Teapot' },
+      { c: 'c-red',    t: '  Content-Type: message/coffeepot' },
+      { c: 'c-gray',   t: '  {"error":"Ich brühe keinen Kaffee.","hint":"short and stout"}' },
+    ],
+    status: 418, statusClass: 'h-status-418'
+  },
+  BREW: {
+    lines: [
+      { c: 'c-teal',   t: '> curl -X BREW http://teapot.local/coffee' },
+      { c: 'c-gray',   t: '  Sending BREW (HTCPCP/1.0)...' },
+      { c: 'c-pink',   t: '  WARNING: Dies ist eine Teekanne.' },
+      { c: 'c-yellow', t: '  HTTP/1.1 418 I\'m a Teapot' },
+      { c: 'c-gray',   t: '  {"status":"steeping","tea":"Earl Grey","eta":"3min"}' },
+    ],
+    status: 418, statusClass: 'h-status-418'
+  },
+  POST: {
+    lines: [
+      { c: 'c-teal',   t: '> curl -X POST http://teapot.local/tea -d "type=oolong"' },
+      { c: 'c-blue',   t: '  POST accepted...' },
+      { c: 'c-green',  t: '  HTTP/1.1 200 OK' },
+      { c: 'c-gray',   t: '  {"message":"Tee bereit","type":"Oolong","temp":"85°C"}' },
+    ],
+    status: 200, statusClass: 'h-status-200'
+  },
+  DELETE: {
+    lines: [
+      { c: 'c-teal',   t: '> curl -X DELETE http://teapot.local/milk' },
+      { c: 'c-gray',   t: '  Connecting...' },
+      { c: 'c-red',    t: '  HTTP/1.1 406 Not Acceptable' },
+      { c: 'c-gray',   t: '  {"error":"Milch unlöschbar","tip":"POUR /milk"}' },
+    ],
+    status: 406, statusClass: 'h-status-406'
+  },
+};
+
+const paths = { GET: '/coffee', BREW: '/coffee', POST: '/tea', DELETE: '/milk' };
+
+const log = document.getElementById('log');
+const histBox = document.getElementById('history');
+
+function addLine(cls, text, delay) {
+  return new Promise(res => {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'log-line ' + cls;
+      d.textContent = text;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+      res();
+    }, delay);
+  });
+}
+
+function addHistoryItem(method, path, status, statusClass) {
+  const old = histBox.querySelector('[data-empty]');
+  if (old) old.remove();
+
+  const id = reqId++;
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `
+    <span class="h-method">${method}</span>
+    <span class="h-path">${path}</span>
+    <span class="${statusClass}">${status}</span>
+  `;
+  histBox.insertBefore(item, histBox.firstChild);
+  if (histBox.children.length > 6) histBox.removeChild(histBox.lastChild);
+}
+
+async function sendRequest(method) {
+  const r = responses[method];
+  if (r.status === 418) {
+    rejected++;
+    document.getElementById('rejected').textContent = rejected;
+  }
+
+  const sep = document.createElement('div');
+  sep.style.cssText = 'border-top: 0.5px solid #1f1f1f; margin: 8px 0;';
+  log.appendChild(sep);
+
+  for (let i = 0; i < r.lines.length; i++) {
+    await addLine(r.lines[i].c, r.lines[i].t, i * 160);
+  }
+
+  addHistoryItem(method, paths[method], r.status, r.statusClass);
+}
+
+setTimeout(() => sendRequest('GET'), 800);
+</script>
+</body>
+</html>
